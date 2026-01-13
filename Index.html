@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Results Search</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .logo {
+            max-width: 150px;
+            height: auto;
+            margin-bottom: 15px;
+            background: white;
+            padding: 10px;
+            border-radius: 10px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .loading-section {
+            text-align: center;
+            padding: 60px 30px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .search-section {
+            margin-bottom: 30px;
+        }
+
+        .sheet-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .sheet-btn {
+            flex: 1;
+            min-width: 150px;
+            padding: 15px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .sheet-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .sheet-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        .search-box {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 15px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        .search-box input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .results-section {
+            margin-top: 30px;
+        }
+
+        .result-card {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 15px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .result-card:hover {
+            transform: translateX(5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .result-field {
+            display: flex;
+            padding: 8px 0;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .result-field:last-child {
+            border-bottom: none;
+        }
+
+        .field-label {
+            font-weight: bold;
+            color: #667eea;
+            min-width: 200px;
+        }
+
+        .field-value {
+            color: #333;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+            font-size: 18px;
+        }
+
+        .status-ready {
+            color: #28a745;
+            font-weight: bold;
+        }
+
+        .status-not-ready {
+            color: #dc3545;
+            font-weight: bold;
+        }
+
+        .file-info {
+            background: #e8f5e9;
+            padding: 10px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            color: #2e7d32;
+            font-weight: bold;
+        }
+
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .retry-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 15px;
+            transition: transform 0.2s;
+        }
+
+        .retry-btn:hover {
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <img src="https://media.canva.com/v2/image-resize/format:PNG/height:172/quality:100/uri:ifs%3A%2F%2FM%2Fc4a7de33-2847-4730-a73d-b25cb80b5516/watermark:F/width:550?csig=AAAAAAAAAAAAAAAAAAAAAPYFoTyHNqPC21fbvQ1Kfj-Hc3-D1jxEIt8Hv7RC--IN&exp=1768308689&osig=AAAAAAAAAAAAAAAAAAAAAFuIe-W0kAsuYNd3o2s5FLu0zgPWOeHw2XuTR23buZQn&signer=media-rpc&x-canva-quality=thumbnail_large" alt="Logo" class="logo" id="logo">
+            <h1>Student Results Search System</h1>
+            <p>Search for student results across SME, MOA, and DDA courses</p>
+        </div>
+
+        <div class="content">
+            <div id="loadingSection" class="loading-section">
+                <div class="spinner"></div>
+                <h2>Loading student data...</h2>
+                <p style="color: #666; margin-top: 10px;">Please wait while we fetch the latest results</p>
+            </div>
+
+            <div id="errorSection" style="display: none;">
+                <div class="error-message">
+                    <h2>⚠️ Unable to Load Data</h2>
+                    <p id="errorMessage"></p>
+                    <button class="retry-btn" onclick="loadGoogleSheet()">Retry</button>
+                </div>
+            </div>
+
+            <div id="searchInterface" style="display: none;">
+                <div class="file-info">✓ Data loaded successfully - Last updated: <span id="lastUpdated"></span></div>
+
+                <div class="search-section">
+                    <h2 style="margin-bottom: 15px; color: #333;">Select Course</h2>
+                    <div class="sheet-selector">
+                        <button class="sheet-btn active" data-sheet="SME">SME</button>
+                        <button class="sheet-btn" data-sheet="MOA">MOA</button>
+                        <button class="sheet-btn" data-sheet="DDA">DDA</button>
+                    </div>
+
+                    <h2 style="margin-bottom: 15px; color: #333;">Search</h2>
+                    <div class="search-box">
+                        <input type="text" id="searchInput" placeholder="Search by Student No, AAT No, or Name...">
+                    </div>
+                </div>
+
+                <div class="results-section" id="resultsSection"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let workbookData = {};
+        let currentSheet = 'SME';
+
+        // IMPORTANT: Replace this with your actual Google Sheet ID
+        const SHEET_ID = '1W5UqGQAIhowhW5piUUbt_w7-ECyVEbTC';
+        const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=xlsx`;
+
+        const sheetFields = {
+            SME: ['Student No', 'Name', 'MYOB Grade', 'Tally Grade', 'QB Grade', 'Results', 'Released date', 'Results sheet Ready', 'Certificate Ready'],
+            MOA: ['Student No', 'Name', 'Introduction to Windows', 'Microsoft Word', 'Microsoft Excel', 'Microsoft PowerPoint', 'Microsoft Access', 'Final Result', 'Released date', 'Results sheet Ready', 'Certificate Ready'],
+            DDA: ['Student No', 'AAT NO', 'NAME', 'FINAL RESULTS', 'Date Release', 'Released date', 'Results sheet Ready', 'Certificate Ready']
+        };
+
+        // Load data when page loads
+        window.addEventListener('DOMContentLoaded', loadGoogleSheet);
+
+        document.getElementById('searchInput').addEventListener('input', performSearch);
+        
+        document.querySelectorAll('.sheet-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.sheet-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                currentSheet = this.dataset.sheet;
+                performSearch();
+            });
+        });
+
+        async function loadGoogleSheet() {
+            try {
+                document.getElementById('loadingSection').style.display = 'block';
+                document.getElementById('errorSection').style.display = 'none';
+                document.getElementById('searchInterface').style.display = 'none';
+
+                const response = await fetch(SHEET_URL);
+                
+                if (!response.ok) {
+                    throw new Error('Unable to access the Google Sheet. Please make sure the sheet is shared publicly with "Anyone with the link" can view.');
+                }
+
+                const arrayBuffer = await response.arrayBuffer();
+                const data = new Uint8Array(arrayBuffer);
+                const workbook = XLSX.read(data, {type: 'array'});
+
+                workbookData = {};
+                ['SME', 'MOA', 'DDA'].forEach(sheetName => {
+                    if (workbook.SheetNames.includes(sheetName)) {
+                        const worksheet = workbook.Sheets[sheetName];
+                        workbookData[sheetName] = XLSX.utils.sheet_to_json(worksheet, {raw: false, defval: ''});
+                    }
+                });
+
+                document.getElementById('loadingSection').style.display = 'none';
+                document.getElementById('searchInterface').style.display = 'block';
+                document.getElementById('lastUpdated').textContent = new Date().toLocaleString();
+                performSearch();
+
+            } catch (error) {
+                console.error('Error loading sheet:', error);
+                document.getElementById('loadingSection').style.display = 'none';
+                document.getElementById('errorSection').style.display = 'block';
+                document.getElementById('errorMessage').innerHTML = `
+                    <strong>Error:</strong> ${error.message}<br><br>
+                    <strong>How to fix:</strong><br>
+                    1. Open your Google Sheet<br>
+                    2. Click "Share" button (top right)<br>
+                    3. Change "Restricted" to "Anyone with the link"<br>
+                    4. Set permission to "Viewer"<br>
+                    5. Refresh this page
+                `;
+            }
+        }
+
+        function performSearch() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
+            const resultsSection = document.getElementById('resultsSection');
+            
+            if (!workbookData[currentSheet]) {
+                resultsSection.innerHTML = '<div class="no-results">No data available for this sheet</div>';
+                return;
+            }
+
+            const data = workbookData[currentSheet];
+            let results = data;
+
+            if (searchTerm) {
+                results = data.filter(row => {
+                    const searchableFields = currentSheet === 'DDA' 
+                        ? ['Student No', 'AAT NO', 'NAME']
+                        : ['Student No', 'St No', 'Name', 'AAT NO'];
+                    
+                    return searchableFields.some(field => {
+                        const value = row[field];
+                        return value && value.toString().toLowerCase().includes(searchTerm);
+                    });
+                });
+            }
+
+            displayResults(results);
+        }
+
+        function displayResults(results) {
+            const resultsSection = document.getElementById('resultsSection');
+            
+            if (results.length === 0) {
+                resultsSection.innerHTML = '<div class="no-results">No results found</div>';
+                return;
+            }
+
+            const fields = sheetFields[currentSheet];
+            
+            resultsSection.innerHTML = results.map(row => {
+                const fieldsHTML = fields.map(field => {
+                    let value = row[field] || 'N/A';
+                    let className = 'field-value';
+                    
+                    if (field.includes('Ready')) {
+                        const lowerValue = value.toString().toLowerCase();
+                        if (lowerValue.includes('yes') || lowerValue.includes('ready')) {
+                            className += ' status-ready';
+                            value = '✓ Ready';
+                        } else if (lowerValue === 'no' || lowerValue.includes('not')) {
+                            className += ' status-not-ready';
+                            value = '✗ Not Ready';
+                        }
+                    }
+                    
+                    return `
+                        <div class="result-field">
+                            <div class="field-label">${field}:</div>
+                            <div class="${className}">${value}</div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `<div class="result-card">${fieldsHTML}</div>`;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
